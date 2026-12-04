@@ -1,0 +1,13 @@
+# secrets - never commit
+.env
+.spotify_token
+.cache*
+
+# raw data, caches and build outputs (rebuilt by update.py); the website copy lives in docs/
+/data/
+__pycache__/
+
+# old claude.ai versions of the dashboard and editor settings
+/dashboard/
+.vscode/
+.claude/

@@ -1,0 +1,502 @@
+{
+const FAMS = ['Metal & Hardcore', 'Hip hop & Rap', 'Rock & Alt', 'Classical', 'Pop', 'Electronic', 'R&B & Soul', 'Other', 'Unknown'];
+const COVER = (y) => `img/covers_${y}.jpg`;
+const PHOTOS = 'img/photos.jpg', P_COLS = 8;
+const P_ROWS = () => dash.meta.photo_rows || 5;
+let YEARS = [];
+const FIRST = () => YEARS[0], LAST = () => YEARS[YEARS.length - 1];
+const span = () => `${FIRST()} to ${LAST()}`;
+const col = (i) => { const c = dash.colors || []; return c.length ? c[i % c.length] : 'gray'; };
+const famColor = (f) => (f === 'Unknown' ? 'var(--chart-muted)' : col(FAMS.indexOf(f)));
+const wh = (o) => Object.entries(o).map(([k, v]) => k + '=' + encodeURIComponent(String(v))).join('&');
+const fmtN = d3.format(',');
+const S = { year: null, a: null, b: null };
+const pairKey = () => Math.min(S.a, S.b) + '-' + Math.max(S.a, S.b);
+
+function ready(el, ids, table) {
+  const ds = ids.map((i) => dash.data(i));
+  const bad = ds.find((d) => d.status !== 'ok');
+  if (bad) {
+    el.classList.toggle('dash-skeleton', bad.status === 'loading');
+    el.textContent = table ? '' : (bad.status === 'error' ? 'This part didn’t load.' : '—');
+    return null;
+  }
+  el.classList.remove('dash-skeleton');
+  return ds.map((d) => d.data);
+}
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
+
+function avatar(name, photoIdx, small) {
+  const a = mk('span', 'ww-av' + (small ? ' sm' : ''));
+  const i = photoIdx.get(name);
+  if (i != null) {
+    a.style.backgroundImage = `url(${PHOTOS})`;
+    a.style.backgroundSize = `${P_COLS * 100}% ${P_ROWS() * 100}%`;
+    a.style.backgroundPosition = `${(i % P_COLS) / (P_COLS - 1) * 100}% ${Math.floor(i / P_COLS) / Math.max(1, P_ROWS() - 1) * 100}%`;
+  } else {
+    a.textContent = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  }
+  a.setAttribute('aria-hidden', 'true');
+  return a;
+}
+const photoMap = (artists) => new Map(artists.filter((a) => a.photo != null).map((a) => [a.artist, a.photo]));
+
+function tipIn(el) { return d3.select(el).append('div').attr('class', 'ww-tip').style('display', 'none'); }
+function showTip(tip, el, ev, text, W) {
+  const [px, py] = d3.pointer(ev, el);
+  tip.style('display', null).text(text);
+  const tw = tip.node().offsetWidth;
+  tip.style('left', Math.min((W || el.clientWidth) - tw - 4, Math.max(0, px + 12)) + 'px').style('top', Math.max(0, py - 36) + 'px');
+}
+
+/* ---------- single values ---------- */
+const one = (name, id, field, fmt, where) => dash.draw(name, (el) => {
+  const d = ready(el, [id]); if (!d) return;
+  const want = (v) => (v === 'first' ? FIRST() : v === 'last' ? LAST() : v);
+  const r = where ? d[0].find((q) => Object.entries(where).every(([k, v]) => q[k] === want(v))) : d[0][0];
+  const v = r ? r[field] : null;
+  el.textContent = v == null ? '—' : (fmt ? fmt(v) : String(v));
+});
+one('leadFam', 'headline', 'lead_family');
+one('leadYears', 'headline', 'lead_family_years');
+one('newLatest', 'headline', 'latest_new_artists');
+one('kSongs', 'headline', 'unique_songs', fmtN);
+one('kArtists', 'headline', 'unique_artists', fmtN);
+one('kRepeat', 'headline', 'repeat_songs');
+one('kLoyal', 'headline', 'loyal_artist');
+one('kLoyalYears', 'headline', 'loyal_years');
+one('tLenV', 'yearly', 'avg_length', null, { year: 'last' });
+one('tLenF', 'yearly', 'avg_length', null, { year: 'first' });
+one('tExpV', 'yearly', 'explicit_pct', null, { year: 'last' });
+one('tExpF', 'yearly', 'explicit_pct', null, { year: 'first' });
+one('tAgeV', 'yearly', 'median_song_age', null, { year: 'last' });
+one('tNewV', 'yearly', 'new_artists', null, { year: 'last' });
+
+/* ---------- eras ---------- */
+dash.draw('eras', (el) => {
+  const d = ready(el, ['eras', 'artists']); if (!d) return;
+  const pm = photoMap(d[1]);
+  el.replaceChildren(...d[0].map((e) => {
+    const card = mk('article', 'ww-card ww-era');
+    card.style.setProperty('--era-c', famColor(e.family));
+    const y = mk('div', 'ww-era-y', e.years);
+    Object.assign(y.dataset, { source: 'eras', field: 'years', where: wh({ era: e.era }) });
+    const t = mk('div', 'ww-era-t', e.family);
+    Object.assign(t.dataset, { source: 'eras', field: 'family', where: wh({ era: e.era }) });
+    const share = mk('p');
+    const sv = mk('b', null, e.family_share + '%');
+    Object.assign(sv.dataset, { source: 'eras', field: 'family_share', where: wh({ era: e.era }) });
+    share.append(sv, ` of ${e.songs} songs`);
+    const arts = mk('div', 'ww-era-a');
+    [e.artist_1, e.artist_2, e.artist_3].filter(Boolean).forEach((a, i) => {
+      const w = mk('span'); w.style.display = 'inline-flex'; w.style.alignItems = 'center'; w.style.gap = '6px';
+      const n = mk('span', null, a);
+      Object.assign(n.dataset, { source: 'eras', field: 'artist_' + (i + 1), where: wh({ era: e.era }) });
+      w.append(avatar(a, pm), n); arts.append(w);
+    });
+    const song = mk('p');
+    const sn = mk('b', null, e.top_song);
+    Object.assign(sn.dataset, { source: 'eras', field: 'top_song', where: wh({ era: e.era }) });
+    song.append('Defining song: ', sn, ' · ' + e.top_song_artist);
+    card.append(y, t, share, arts, song);
+    return card;
+  }));
+});
+
+/* ---------- genre flow ---------- */
+dash.draw('famChart', (el) => {
+  const d = ready(el, ['familyShare']); if (!d) return;
+  const rows = d[0];
+  const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => a - b);
+  const W = el.clientWidth || 600, H = 380, m = { t: 8, r: 4, b: 26, l: 40 };
+  const x = d3.scaleBand(years, [m.l, W - m.r]).padding(W < 520 ? 0.3 : 0.42);
+  const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
+  const pos = {};
+  for (const yr of years) {
+    let acc = 0; pos[yr] = {};
+    for (const f of FAMS) {
+      const r = rows.find((q) => q.year === yr && q.family === f);
+      if (!r) continue;
+      pos[yr][f] = { y0: acc, y1: acc + r.share, r }; acc += r.share;
+    }
+  }
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+    .attr('aria-label', 'Stacked columns joined by ribbons, showing each year’s top 100 split by genre family, ' + span());
+  svg.append('g').attr('transform', `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%').tickSize(-(W - m.l - m.r)))
+    .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'var(--chart-grid)'); });
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((v) => (W < 420 ? "'" + String(v).slice(2) : v)))
+    .call((g) => g.select('.domain').remove());
+  const bw = x.bandwidth();
+  for (let i = 0; i < years.length - 1; i++) {
+    const a = years[i], b = years[i + 1], x1 = x(a) + bw, x2 = x(b), mx = (x1 + x2) / 2;
+    for (const f of FAMS) {
+      const p = pos[a][f], q = pos[b][f];
+      if (!p || !q) continue;
+      svg.append('path').attr('d', `M${x1},${y(p.y1)} C${mx},${y(p.y1)} ${mx},${y(q.y1)} ${x2},${y(q.y1)} L${x2},${y(q.y0)} C${mx},${y(q.y0)} ${mx},${y(p.y0)} ${x1},${y(p.y0)} Z`)
+        .style('fill', famColor(f)).style('opacity', 0.28);
+    }
+  }
+  const tip = tipIn(el);
+  for (const yr of years) for (const f of FAMS) {
+    const p = pos[yr][f]; if (!p) continue;
+    const h = Math.max(0, y(p.y0) - y(p.y1) - 1);
+    svg.append('rect').attr('x', x(yr)).attr('width', bw).attr('y', y(p.y1)).attr('height', h).style('fill', famColor(f))
+      .on('pointermove', (ev) => showTip(tip, el, ev, `${yr} · ${f}: ${p.r.songs} songs (${p.r.share}%)`, W))
+      .on('pointerleave', () => tip.style('display', 'none'));
+    if (h > 18 && bw > 30) {
+      svg.append('text').attr('x', x(yr) + bw / 2).attr('y', y(p.y1) + h / 2 + 4).attr('text-anchor', 'middle')
+        .style('fill', '#fff').style('font-size', '11px').style('pointer-events', 'none').text(Math.round(p.r.share) + '%');
+    }
+  }
+});
+
+dash.draw('famLegend', (el) => {
+  const d = ready(el, ['familyShare']); if (!d) return;
+  const present = new Set(d[0].map((r) => r.family));
+  el.replaceChildren(...FAMS.filter((f) => present.has(f)).map((f) => {
+    const s = mk('span'); const sw = mk('i', 'ww-sw'); sw.style.background = famColor(f);
+    s.append(sw, f); return s;
+  }));
+});
+
+/* ---------- trend sparklines ---------- */
+function spark(el, field, fmt) {
+  const d = ready(el, ['yearly']); if (!d) return;
+  const rows = d[0].filter((r) => r[field] != null);
+  const W = el.clientWidth || 220, H = el.clientHeight || 96, m = { t: 16, r: 22, b: 16, l: 22 };
+  const x = d3.scalePoint(rows.map((r) => r.year), [m.l, W - m.r]);
+  const ext = d3.extent(rows, (r) => r[field]); const pad = (ext[1] - ext[0]) * 0.1 || 1;
+  const y = d3.scaleLinear([ext[0] - pad, ext[1] + pad], [H - m.b, m.t]);
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Trend from ' + span());
+  svg.append('path').attr('d', d3.line((r) => x(r.year), (r) => y(r[field]))(rows)).style('fill', 'none').style('stroke', col(0)).style('stroke-width', 2);
+  const tip = tipIn(el);
+  svg.selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.year)).attr('cy', (r) => y(r[field])).attr('r', 3.5).style('fill', col(0))
+    .on('pointermove', (ev, r) => showTip(tip, el, ev, `${r.year}: ${fmt(r[field])}`, W)).on('pointerleave', () => tip.style('display', 'none'));
+  const f = rows[0], l = rows[rows.length - 1];
+  svg.append('text').attr('x', x(f.year)).attr('y', H - 2).attr('text-anchor', 'middle').text("'" + String(f.year).slice(2));
+  svg.append('text').attr('x', x(l.year)).attr('y', H - 2).attr('text-anchor', 'middle').text("'" + String(l.year).slice(2));
+}
+const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+dash.draw('sparkLen', (el) => spark(el, 'avg_seconds', mmss));
+dash.draw('sparkExp', (el) => spark(el, 'explicit_pct', (v) => v + '%'));
+dash.draw('sparkAge', (el) => spark(el, 'median_song_age', (v) => v + ' yr'));
+dash.draw('sparkNew', (el) => spark(el, 'new_artists', (v) => v + ' new'));
+
+/* ---------- artist rank lines ---------- */
+dash.draw('bump', (el) => {
+  const d = ready(el, ['artistRanks']); if (!d) return;
+  const rows = d[0];
+  const artists = [...new Set(rows.map((r) => r.artist))].sort((a, b) => rows.find((r) => r.artist === a).order - rows.find((r) => r.artist === b).order);
+  const W = el.clientWidth || 600, H = 380, MAX = 15;
+  const m = { t: 12, r: W < 520 ? 96 : 150, b: 26, l: 34 };
+  const x = d3.scalePoint(YEARS, [m.l, W - m.r]).padding(0.2);
+  const y = d3.scaleLinear([1, MAX], [m.t, H - m.b]);
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+    .attr('aria-label', 'Rank of the top 10 artists in each year, ' + span());
+  svg.append('g').attr('transform', `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).tickValues([1, 5, 10, 15]).tickFormat((v) => '#' + v).tickSize(-(W - m.l - m.r)))
+    .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'var(--chart-grid)'); });
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((v) => (W < 420 ? "'" + String(v).slice(2) : v)))
+    .call((g) => g.select('.domain').remove());
+  const tip = tipIn(el);
+  const groups = [];
+  const labels = [];
+  artists.forEach((a, i) => {
+    const pts = YEARS.map((yr) => rows.find((r) => r.artist === a && r.year === yr)).filter(Boolean);
+    const g = svg.append('g').style('transition', 'opacity .15s');
+    groups.push(g);
+    const segs = [];
+    let cur = [];
+    for (const p of pts) { if (p.rank && p.rank <= MAX) cur.push(p); else { if (cur.length) segs.push(cur); cur = []; } }
+    if (cur.length) segs.push(cur);
+    for (const s of segs) {
+      g.append('path').attr('d', d3.line((p) => x(p.year), (p) => y(p.rank))(s)).style('fill', 'none').style('stroke', col(i)).style('stroke-width', 3).style('stroke-linejoin', 'round');
+    }
+    const shown = pts.filter((p) => p.rank && p.rank <= MAX);
+    g.selectAll('circle').data(shown).join('circle').attr('cx', (p) => x(p.year)).attr('cy', (p) => y(p.rank)).attr('r', 4.5)
+      .style('fill', col(i)).style('stroke', 'var(--color-bg)').style('stroke-width', 1.5);
+    const hist = pts.map((p) => `${String(p.year).slice(2)}: ${p.rank && p.rank <= 40 ? '#' + p.rank : '–'}`).join('  ');
+    g.on('pointerenter', () => groups.forEach((o) => o.style('opacity', o === g ? 1 : 0.15)))
+      .on('pointermove', (ev) => showTip(tip, el, ev, `${a} · ${hist}`, W))
+      .on('pointerleave', () => { groups.forEach((o) => o.style('opacity', 1)); tip.style('display', 'none'); });
+    const last = shown[shown.length - 1];
+    if (last) labels.push({ a, i, x: x(last.year), y: y(last.rank), g });
+  });
+  // end labels only for lines still on the chart in the last year, nudged apart; every artist is in the key below
+  const lastX = x(YEARS[YEARS.length - 1]);
+  const ends = labels.filter((l) => l.x === lastX).sort((p, q) => p.y - q.y);
+  for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k].y = ends[k - 1].y + 14;
+  const maxLen = W < 520 ? 12 : 20;
+  for (const l of ends) {
+    l.g.append('text').attr('x', l.x + 9).attr('y', l.y + 4).style('fill', col(l.i)).style('font-weight', 600)
+      .text(l.a.length > maxLen ? l.a.slice(0, maxLen - 1) + '…' : l.a);
+  }
+  const key = mk('div', 'ww-legend');
+  artists.forEach((a, i) => {
+    const s = mk('span'); const sw = mk('i', 'ww-sw'); sw.style.background = col(i); s.append(sw, a);
+    s.style.cursor = 'default';
+    s.addEventListener('pointerenter', () => groups.forEach((o, j) => o.style('opacity', j === i ? 1 : 0.15)));
+    s.addEventListener('pointerleave', () => groups.forEach((o) => o.style('opacity', 1)));
+    key.append(s);
+  });
+  el.append(key);
+});
+
+/* ---------- artist heat grid ---------- */
+dash.draw('heatRows', (el) => {
+  const d = ready(el, ['artistStats', 'artists'], true); if (!d) return;
+  const rows = d[0], pm = photoMap(d[1]);
+  const maxP = d3.max(rows, (r) => d3.max(YEARS, (yr) => r['p' + yr] || 0)) || 1;
+  el.replaceChildren(...rows.map((r) => {
+    const tr = mk('tr');
+    const a = mk('td', 'a'); a.append(avatar(r.artist, pm, true), r.artist); tr.append(a);
+    for (const yr of YEARS) {
+      const n = r['s' + yr] || 0;
+      const c = mk('td', 'c', n ? n : '');
+      if (n) {
+        c.style.background = `color-mix(in srgb, ${col(0)} ${Math.round(12 + 58 * (r['p' + yr] / maxP))}%, transparent)`;
+        c.title = `${yr}: ${n} songs, ${r['p' + yr]} points`;
+      }
+      tr.append(c);
+    }
+    tr.append(mk('td', 'num', r.years), mk('td', 'num', r.streak));
+    return tr;
+  }));
+});
+
+/* ---------- compare two years ---------- */
+const pairRow = (rows) => rows.find((r) => r.pair === pairKey());
+const cmpVal = (name, field, fmt) => dash.draw(name, (el) => {
+  const d = ready(el, ['pairs']); if (!d) return;
+  el.dataset.where = wh({ pair: pairKey() });
+  const r = S.a === S.b ? null : pairRow(d[0]);
+  el.textContent = r ? (fmt ? fmt(r[field]) : String(r[field])) : '—';
+});
+cmpVal('cmpArtists', 'shared_artists');
+cmpVal('cmpSongs', 'shared_songs');
+cmpVal('cmpOverlap', 'family_overlap');
+
+dash.draw('cmpKey', (el) => {
+  const lo = Math.min(S.a, S.b), hi = Math.max(S.a, S.b);
+  const k = (c, t) => { const s = mk('span'); const sw = mk('i', 'ww-sw'); sw.style.background = c; sw.style.borderRadius = '50%'; s.append(sw, t); return s; };
+  el.replaceChildren(k(col(0), String(lo)), k(col(1), String(hi)));
+});
+
+dash.draw('cmpDumb', (el) => {
+  const d = ready(el, ['pairFamilies']); if (!d) return;
+  if (S.a === S.b) { el.textContent = 'Pick two different years.'; return; }
+  const rows = d[0].filter((r) => r.pair === pairKey()).sort((p, q) => Math.max(q.a_share, q.b_share) - Math.max(p.a_share, p.b_share));
+  const max = d3.max(rows, (r) => Math.max(r.a_share, r.b_share)) || 1;
+  el.replaceChildren(...rows.map((r) => {
+    const row = mk('div', 'ww-db');
+    const tr = mk('div', 'tr');
+    const pa = 100 * r.a_share / max, pb = 100 * r.b_share / max;
+    const ln = mk('span', 'ln'); ln.style.left = Math.min(pa, pb) + '%'; ln.style.width = Math.abs(pb - pa) + '%';
+    const A = mk('span', 'pt'); A.style.left = pa + '%'; A.style.background = col(0);
+    const B = mk('span', 'pt'); B.style.left = pb + '%'; B.style.background = col(1);
+    tr.append(ln, A, B);
+    const v = mk('span', 'num');
+    const va = mk('span', null, Math.round(r.a_share) + '%'), vb = mk('span', null, Math.round(r.b_share) + '%');
+    Object.assign(va.dataset, { source: 'pairFamilies', field: 'a_share', where: wh({ pair: r.pair, family: r.family }) });
+    Object.assign(vb.dataset, { source: 'pairFamilies', field: 'b_share', where: wh({ pair: r.pair, family: r.family }) });
+    v.append(va, ' → ', vb);
+    row.append(mk('span', 'l', r.family), tr, v);
+    return row;
+  }));
+});
+
+dash.draw('cmpChips', (el) => {
+  const d = ready(el, ['pairs']); if (!d) return;
+  const r = S.a === S.b ? null : pairRow(d[0]);
+  if (!r) { el.textContent = 'Pick two different years.'; return; }
+  const names = r.shared_artist_names ? r.shared_artist_names.split(' · ') : [];
+  if (!names.length) { el.textContent = 'No artist made both lists.'; return; }
+  el.replaceChildren(...names.slice(0, 30).map((n) => mk('span', 'ww-chip', n)), ...(names.length > 30 ? [mk('span', 'ww-chip', `+${names.length - 30} more`)] : []));
+});
+
+/* ---------- world map + countries ---------- */
+let regionName = (c) => c;
+try { const dn = new Intl.DisplayNames(['en'], { type: 'region' }); regionName = (c) => { try { return c === 'Unknown' ? 'Unknown' : c === 'XW' ? 'Worldwide' : dn.of(c); } catch (e) { return c; } }; } catch (e) {}
+
+dash.draw('map', (el) => {
+  const d = ready(el, ['world', 'countries']); if (!d) return;
+  // Natural Earth projection done by hand (outlines are pre-split at the antimeridian), fitted to the box
+  const ne = (lon, lat) => {
+    const l = lon * Math.PI / 180, p = lat * Math.PI / 180, p2 = p * p, p4 = p2 * p2;
+    return [l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4))),
+      p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)))];
+  };
+  let feats = [];
+  try {
+    feats = d[0].map((r) => {
+      const g = typeof r.shape === 'string' ? JSON.parse(r.shape) : r.shape;
+      const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+      // a ring that crosses the 180° line (Russia, Fiji) is pinned to the east edge so it doesn't streak across
+      const fix = (ring) => (d3.max(ring, (c) => c[0]) - d3.min(ring, (c) => c[0]) > 180 ? ring.map((c) => [c[0] < 0 ? 180 : c[0], c[1]]) : ring);
+      return { iso2: r.iso2, name: r.name, rings: polys.flat().map((ring) => fix(ring).map((c) => ne(c[0], c[1]))) };
+    });
+  } catch (e) { feats = []; }
+  if (!feats.length) { el.textContent = 'The map didn’t load.'; return; }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const f of feats) for (const ring of f.rings) for (const [px, py] of ring) {
+    if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+  }
+  const count = new Map(d[1].map((r) => [r.country, r]));
+  const max = d3.max(d[1].filter((r) => r.country !== 'Unknown'), (r) => r.songs) || 1;
+  const W = el.clientWidth || 500;
+  const k = W / (x1 - x0), H = Math.round((y1 - y0) * k);
+  el.style.minHeight = H + 'px';
+  const pathOf = (f) => f.rings.map((ring) => 'M' + ring.map(([px, py]) => ((px - x0) * k).toFixed(1) + ',' + ((y1 - py) * k).toFixed(1)).join('L') + 'Z').join('');
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'World map shaded by number of songs from each country');
+  const tip = tipIn(el);
+  svg.selectAll('path').data(feats).join('path').attr('d', pathOf).style('fill-rule', 'evenodd')
+    .style('fill', (f) => {
+      const r = count.get(f.iso2);
+      return r ? `color-mix(in srgb, ${col(0)} ${Math.round(25 + 75 * Math.sqrt(r.songs / max))}%, var(--color-bg))` : 'var(--land)';
+    })
+    .style('stroke', 'var(--color-bg)').style('stroke-width', 0.5)
+    .on('pointermove', (ev, f) => { const r = count.get(f.iso2); showTip(tip, el, ev, `${f.name}: ${r ? r.songs + ' songs' : 'none'}`, W); })
+    .on('pointerleave', () => tip.style('display', 'none'));
+});
+
+const bars = (el, items, color) => {
+  const max = d3.max(items, (i) => i.v) || 1;
+  el.replaceChildren(...items.map((i) => {
+    const row = mk('div', 'ww-bar');
+    const l = mk('span', 'l', i.label); l.title = i.label;
+    const t = mk('span', 't'); const f = mk('span', 'f');
+    f.style.width = (100 * i.v / max) + '%'; f.style.background = i.color || color; t.append(f);
+    const v = mk('span', 'num', i.text); Object.assign(v.dataset, i.mark);
+    row.append(l, t, v); return row;
+  }));
+};
+
+dash.draw('countryBars', (el) => {
+  const d = ready(el, ['countries']); if (!d) return;
+  bars(el, d[0].slice(0, 10).map((r) => ({
+    label: regionName(r.country), v: r.share, text: r.share + '%',
+    color: r.country === 'Unknown' ? 'var(--chart-muted)' : col(0),
+    mark: { source: 'countries', field: 'share', where: wh({ country: r.country }) },
+  })), col(0));
+});
+
+/* ---------- year table, repeats ---------- */
+dash.draw('yearRows', (el) => {
+  const d = ready(el, ['yearly'], true); if (!d) return;
+  const td = (txt, cls, sub) => { const c = mk('td', cls, txt == null ? '—' : txt); if (sub) c.append(mk('span', 'ww-subl', sub)); return c; };
+  el.replaceChildren(...d[0].map((r) => {
+    const tr = mk('tr');
+    tr.append(td(r.year), td(r.top_song, '', r.top_song_artist), td(r.top_artist, '', r.top_artist_songs + ' songs'),
+      td(r.new_artists, 'num'), td(r.songs_kept, 'num'), td(r.new_genres, 'num'),
+      td(r.median_song_age == null ? null : r.median_song_age + ' yr', 'num'), td(r.avg_length, 'num'), td(r.explicit_pct + '%', 'num'));
+    return tr;
+  }));
+});
+
+dash.draw('repeatRows', (el) => {
+  const d = ready(el, ['repeats'], true); if (!d) return;
+  el.replaceChildren(...d[0].slice(0, 12).map((r) => {
+    const tr = mk('tr');
+    tr.dataset.key = encodeURIComponent(r.song) + ',' + encodeURIComponent(r.artists);
+    const s = mk('td', null, r.song); s.append(mk('span', 'ww-subl', r.artists));
+    tr.append(s, mk('td', null, r.years), mk('td', 'num', r.best_rank));
+    return tr;
+  }));
+});
+
+/* ---------- year in detail ---------- */
+dash.draw('yearLabel', (el) => { el.textContent = String(S.year); });
+
+dash.draw('mosaic', (el) => {
+  const d = ready(el, ['tracks']); if (!d) return;
+  const songs = d[0].filter((t) => t.year === S.year).sort((a, b) => a.rank - b.rank);
+  const box = mk('div', 'ww-mosaic');
+  box.style.backgroundImage = `url(${COVER(S.year)})`;
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', `Album covers of your ${S.year} top 100`);
+  el.replaceChildren(box);
+  const tip = tipIn(el);
+  for (let i = 1; i <= 100; i++) {
+    const t = songs.find((s) => s.rank === i);
+    const c = mk('span');
+    if (t) {
+      c.addEventListener('pointermove', (ev) => showTip(tip, el, ev, `#${t.rank} ${t.song} · ${t.artists}`));
+      c.addEventListener('pointerleave', () => tip.style('display', 'none'));
+    }
+    box.append(c);
+  }
+});
+
+dash.draw('yearSongs', (el) => {
+  const d = ready(el, ['tracks'], true); if (!d) return;
+  el.replaceChildren(...d[0].filter((t) => t.year === S.year && t.rank <= 10).sort((a, b) => a.rank - b.rank).map((t) => {
+    const li = mk('li'); const box = mk('div');
+    const s = mk('div', 's', t.song);
+    Object.assign(s.dataset, { source: 'tracks', field: 'song', where: wh({ year: t.year, rank: t.rank }) });
+    box.append(s, mk('div', 'ww-subl', t.artists + (t.genre ? ' · ' + t.genre : '')));
+    li.append(mk('span', 'r', t.rank), box); return li;
+  }));
+});
+
+dash.draw('yearGenres', (el) => {
+  const d = ready(el, ['genreYear']); if (!d) return;
+  bars(el, d[0].filter((r) => r.year === S.year).slice(0, 10).map((r) => ({
+    label: r.genre, v: r.songs, text: String(r.songs),
+    mark: { source: 'genreYear', field: 'songs', where: wh({ year: r.year, genre: r.genre }) },
+  })), col(1));
+});
+
+dash.draw('yearNewCount', (el) => {
+  const d = ready(el, ['yearly']); if (!d) return;
+  const r = d[0].find((q) => q.year === S.year);
+  el.dataset.where = wh({ year: S.year });
+  el.textContent = r ? String(r.new_genres) : '—';
+});
+
+dash.draw('yearNewList', (el) => {
+  document.querySelectorAll('.ww-first').forEach((p) => { p.hidden = S.year !== FIRST(); });
+  const d = ready(el, ['genreYear'], true); if (!d) return;
+  el.replaceChildren(...d[0].filter((r) => r.year === S.year && r.new_this_year).slice(0, 18)
+    .map((r) => mk('span', 'ww-chip', r.genre + (r.songs > 1 ? ' · ' + r.songs : ''))));
+});
+
+/* ---------- heat table header ---------- */
+dash.draw('heatHead', (el) => {
+  if (!YEARS.length) return;
+  const tr = mk('tr');
+  tr.append(mk('th', null, 'Artist'), ...YEARS.map((y) => mk('th', 'c', y)), mk('th', 'num', 'Years'), mk('th', 'num', 'Streak'));
+  el.replaceChildren(tr);
+});
+
+/* ---------- once the data is in: years, page text, controls ---------- */
+dash.ready(() => {
+  YEARS = dash.years;
+  S.year = LAST(); S.a = FIRST(); S.b = LAST();
+  const tracks = dash.data('tracks').data;
+  const unknown = tracks.filter((t) => t.family === 'Unknown').length;
+  const fills = {
+    first: FIRST(), last: LAST(), nyears: YEARS.length, spots: fmtN(tracks.length),
+    unknownPct: Math.round(100 * unknown / tracks.length),
+    built: dash.meta.built ? new Date(dash.meta.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—',
+  };
+  document.querySelectorAll('[data-fill]').forEach((e) => { e.textContent = String(fills[e.dataset.fill] ?? '—'); });
+  document.title = `Wrapped, ${FIRST()}–${LAST()}`;
+
+  const hook = (id, key, draws) => document.querySelectorAll('#' + id).forEach((sel) => {
+    sel.replaceChildren(...[...YEARS].reverse().map((y) => { const o = mk('option', null, y); o.value = String(y); return o; }));
+    sel.value = String(S[key]);
+    sel.addEventListener('change', () => { S[key] = +sel.value; draws.forEach((n) => dash.draw(n)); });
+  });
+  hook('yearPick', 'year', ['yearLabel', 'mosaic', 'yearSongs', 'yearGenres', 'yearNewCount', 'yearNewList']);
+  const cmpDraws = ['cmpArtists', 'cmpSongs', 'cmpOverlap', 'cmpKey', 'cmpDumb', 'cmpChips'];
+  hook('cmpA', 'a', cmpDraws);
+  hook('cmpB', 'b', cmpDraws);
+});
+}
