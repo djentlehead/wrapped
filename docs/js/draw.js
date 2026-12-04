@@ -622,6 +622,8 @@ dash.ready(() => {
   const fills = {
     first: FIRST(), last: LAST(), nyears: YEARS.length, spots: fmtN(tracks.length),
     unknownPct: Math.round(100 * unknown / tracks.length),
+    // only mention Unknown songs while there are some
+    unknownNote: unknown ? `; ${unknown} song${unknown === 1 ? ' is' : 's are'} still Unknown.` : '.',
     built: dash.meta.built ? new Date(dash.meta.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—',
   };
   document.querySelectorAll('[data-fill]').forEach((e) => { e.textContent = String(fills[e.dataset.fill] ?? '—'); });
