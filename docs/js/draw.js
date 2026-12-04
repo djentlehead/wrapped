@@ -55,7 +55,7 @@ const one = (name, id, field, fmt, where) => dash.draw(name, (el) => {
   const want = (v) => (v === 'first' ? FIRST() : v === 'last' ? LAST() : v);
   const r = where ? d[0].find((q) => Object.entries(where).every(([k, v]) => q[k] === want(v))) : d[0][0];
   const v = r ? r[field] : null;
-  el.textContent = v == null ? '—' : (fmt ? fmt(v) : String(v));
+  if (v == null) el.textContent = '—'; else ww.countUp(el, v, fmt || String);
 });
 one('leadFam', 'headline', 'lead_family');
 one('leadYears', 'headline', 'lead_family_years');
@@ -81,7 +81,8 @@ dash.draw('eras', (el) => {
     card.style.setProperty('--era-c', famColor(e.family));
     const y = mk('div', 'ww-era-y', e.years);
     Object.assign(y.dataset, { source: 'eras', field: 'years', where: wh({ era: e.era }) });
-    const t = mk('div', 'ww-era-t', e.family);
+    const en = ((dash.notes || {}).eras || {})[String(e.from)] || {};
+    const t = mk('div', 'ww-era-t', en.title || e.family);
     Object.assign(t.dataset, { source: 'eras', field: 'family', where: wh({ era: e.era }) });
     const share = mk('p');
     const sv = mk('b', null, e.family_share + '%');
@@ -98,9 +99,14 @@ dash.draw('eras', (el) => {
     const sn = mk('b', null, e.top_song);
     Object.assign(sn.dataset, { source: 'eras', field: 'top_song', where: wh({ era: e.era }) });
     song.append('Defining song: ', sn, ' · ' + e.top_song_artist);
-    card.append(y, t, share, arts, song);
+    const fam = en.title ? mk('div', 'ww-era-f', e.family) : null;
+    const note = en.note ? mk('p', 'ww-voice', en.note) : null;
+    if (note) note.classList.toggle('ww-ph', /^\[.*\]$/.test(en.note.trim()));
+    if (en.title) t.classList.toggle('ww-ph', /^\[.*\]$/.test(en.title.trim()));
+    card.append(...[y, t, fam, note, share, arts, song].filter(Boolean));
     return card;
   }));
+  ww.rise(el, el.children);
 });
 
 /* ---------- genre flow ---------- */
@@ -108,7 +114,8 @@ dash.draw('famChart', (el) => {
   const d = ready(el, ['familyShare']); if (!d) return;
   const rows = d[0];
   const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => a - b);
-  const W = el.clientWidth || 600, H = 380, m = { t: 8, r: 4, b: 26, l: 40 };
+  const marks = (((dash.notes || {}).chart_notes || {}).genres || []).filter((n) => n && n.text && years.includes(n.year));
+  const W = el.clientWidth || 600, H = 380 + (marks.length ? 44 : 0), m = { t: marks.length ? 52 : 8, r: 4, b: 26, l: 40 };
   const x = d3.scaleBand(years, [m.l, W - m.r]).padding(W < 520 ? 0.3 : 0.42);
   const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
   const pos = {};
@@ -151,6 +158,19 @@ dash.draw('famChart', (el) => {
         .style('fill', '#fff').style('font-size', '11px').style('pointer-events', 'none').text(Math.round(p.r.share) + '%');
     }
   }
+  const node = svg.node();
+  ww.reveal(el, () => { node.style.transition = 'none'; node.style.clipPath = 'inset(0 100% 0 0)'; },
+    () => { node.style.transition = 'clip-path 1.6s cubic-bezier(.3,.7,.2,1)'; node.style.clipPath = 'inset(0 0 0 0)'; });
+  // hand-placed notes from notes.json, each with a drawn arrow down to its year's column
+  const ink = [];
+  marks.forEach((n, i) => {
+    const cx = x(n.year) + bw / 2, tx = Math.max(60, Math.min(W - 60, cx - 26));
+    const t = svg.append('text').attr('class', 'ww-hand').attr('x', tx).attr('y', 18).attr('text-anchor', 'middle').text(n.text);
+    t.classed('ww-ph-svg', /^\[.*\]$/.test(n.text.trim()));
+    const [shaft, head] = sketch.arrow(tx + 14, 26, cx, m.t - 4, n.year + i, 0.25);
+    ink.push(svg.append('path').attr('class', 'ww-ink').attr('d', shaft).node(), svg.append('path').attr('class', 'ww-ink').attr('d', head).node());
+  });
+  ww.drawIn(el, ink, { delay: 1300, dur: 700 });
 });
 
 dash.draw('famLegend', (el) => {
@@ -176,6 +196,8 @@ function spark(el, field, fmt) {
   const tip = tipIn(el);
   svg.selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.year)).attr('cy', (r) => y(r[field])).attr('r', 3.5).style('fill', col(0))
     .on('pointermove', (ev, r) => showTip(tip, el, ev, `${r.year}: ${fmt(r[field])}`, W)).on('pointerleave', () => tip.style('display', 'none'));
+  ww.drawIn(el, svg.selectAll('path').nodes(), { dur: 1200 });
+  ww.fadeIn(el, svg.selectAll('circle').nodes(), { delay: 300, stagger: 90 });
   const f = rows[0], l = rows[rows.length - 1];
   svg.append('text').attr('x', x(f.year)).attr('y', H - 2).attr('text-anchor', 'middle').text("'" + String(f.year).slice(2));
   svg.append('text').attr('x', x(l.year)).attr('y', H - 2).attr('text-anchor', 'middle').text("'" + String(l.year).slice(2));
@@ -237,6 +259,8 @@ dash.draw('bump', (el) => {
     l.g.append('text').attr('x', l.x + 9).attr('y', l.y + 4).style('fill', col(l.i)).style('font-weight', 600)
       .text(l.a.length > maxLen ? l.a.slice(0, maxLen - 1) + '…' : l.a);
   }
+  ww.drawIn(el, groups.flatMap((g) => g.selectAll('path').nodes()), { dur: 1500, stagger: 120 });
+  ww.fadeIn(el, groups.flatMap((g) => g.selectAll('circle, text').nodes()), { delay: 900, stagger: 12 });
   const key = mk('div', 'ww-legend');
   artists.forEach((a, i) => {
     const s = mk('span'); const sw = mk('i', 'ww-sw'); sw.style.background = col(i); s.append(sw, a);
@@ -293,13 +317,17 @@ dash.draw('cmpDumb', (el) => {
   if (S.a === S.b) { el.textContent = 'Pick two different years.'; return; }
   const rows = d[0].filter((r) => r.pair === pairKey()).sort((p, q) => Math.max(q.a_share, q.b_share) - Math.max(p.a_share, p.b_share));
   const max = d3.max(rows, (r) => Math.max(r.a_share, r.b_share)) || 1;
+  const moves = [], now = new Map();
   el.replaceChildren(...rows.map((r) => {
     const row = mk('div', 'ww-db');
     const tr = mk('div', 'tr');
     const pa = 100 * r.a_share / max, pb = 100 * r.b_share / max;
-    const ln = mk('span', 'ln'); ln.style.left = Math.min(pa, pb) + '%'; ln.style.width = Math.abs(pb - pa) + '%';
-    const A = mk('span', 'pt'); A.style.left = pa + '%'; A.style.background = col(0);
-    const B = mk('span', 'pt'); B.style.left = pb + '%'; B.style.background = col(1);
+    const was = (el._prev && el._prev.get(r.family)) || [0, 0];
+    const ln = mk('span', 'ln'); ln.style.left = Math.min(...was) + '%'; ln.style.width = Math.abs(was[1] - was[0]) + '%';
+    const A = mk('span', 'pt'); A.style.left = was[0] + '%'; A.style.background = col(0);
+    const B = mk('span', 'pt'); B.style.left = was[1] + '%'; B.style.background = col(1);
+    moves.push(() => { ln.style.left = Math.min(pa, pb) + '%'; ln.style.width = Math.abs(pb - pa) + '%'; A.style.left = pa + '%'; B.style.left = pb + '%'; });
+    now.set(r.family, [pa, pb]);
     tr.append(ln, A, B);
     const v = mk('span', 'num');
     const va = mk('span', null, Math.round(r.a_share) + '%'), vb = mk('span', null, Math.round(r.b_share) + '%');
@@ -309,6 +337,8 @@ dash.draw('cmpDumb', (el) => {
     row.append(mk('span', 'l', r.family), tr, v);
     return row;
   }));
+  el._prev = now;
+  ww.reveal(el, () => {}, () => moves.forEach((f) => f()), true);
 });
 
 dash.draw('cmpChips', (el) => {
@@ -364,6 +394,9 @@ dash.draw('map', (el) => {
     .style('stroke', 'var(--color-bg)').style('stroke-width', 0.5)
     .on('pointermove', (ev, f) => { const r = count.get(f.iso2); showTip(tip, el, ev, `${f.name}: ${r ? r.songs + ' songs' : 'none'}`, W); })
     .on('pointerleave', () => tip.style('display', 'none'));
+  const lit = svg.selectAll('path').filter((f) => count.has(f.iso2)).nodes()
+    .sort((a, b) => count.get(d3.select(b).datum().iso2).songs - count.get(d3.select(a).datum().iso2).songs);
+  ww.fadeIn(el, lit, { dur: 700, stagger: 70 });
 });
 
 const bars = (el, items, color) => {
@@ -372,10 +405,13 @@ const bars = (el, items, color) => {
     const row = mk('div', 'ww-bar');
     const l = mk('span', 'l', i.label); l.title = i.label;
     const t = mk('span', 't'); const f = mk('span', 'f');
-    f.style.width = (100 * i.v / max) + '%'; f.style.background = i.color || color; t.append(f);
+    f.style.width = ((el._prev && el._prev.get(i.label)) || 0) + '%'; f.dataset.w = 100 * i.v / max; f.style.background = i.color || color; t.append(f);
     const v = mk('span', 'num', i.text); Object.assign(v.dataset, i.mark);
     row.append(l, t, v); return row;
   }));
+  const fills = [...el.querySelectorAll('.f')];
+  el._prev = new Map(items.map((i) => [i.label, 100 * i.v / max]));
+  ww.reveal(el, () => {}, () => fills.forEach((f, k) => { f.style.transitionDelay = (k * 35) + 'ms'; f.style.width = f.dataset.w + '%'; }), true);
 };
 
 dash.draw('countryBars', (el) => {
@@ -412,27 +448,78 @@ dash.draw('repeatRows', (el) => {
 });
 
 /* ---------- year in detail ---------- */
-dash.draw('yearLabel', (el) => { el.textContent = String(S.year); });
+dash.draw('yearLabel', (el) => {
+  el.textContent = String(S.year);
+  const c = (dash.colours || {})[S.year];
+  const sec = document.getElementById('year');
+  if (sec && c) sec.style.setProperty('--year-c', c.hex);
+});
 
 dash.draw('mosaic', (el) => {
   const d = ready(el, ['tracks']); if (!d) return;
-  const songs = d[0].filter((t) => t.year === S.year).sort((a, b) => a.rank - b.rank);
-  const box = mk('div', 'ww-mosaic');
-  box.style.backgroundImage = `url(${COVER(S.year)})`;
-  box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', `Album covers of your ${S.year} top 100`);
-  el.replaceChildren(box);
-  const tip = tipIn(el);
-  for (let i = 1; i <= 100; i++) {
-    const t = songs.find((s) => s.rank === i);
-    const c = mk('span');
+  const byRank = new Map(d[0].filter((t) => t.year === S.year).map((t) => [t.rank, t]));
+  const sprite = COVER(S.year);
+  const box = mk('div', 'ww-mosaic' + (ww.reduce ? '' : ' veiled'));
+  box.setAttribute('role', 'list');
+  box.setAttribute('aria-label', `Album covers of the ${S.year} top 100`);
+  const card = mk('div', 'ww-cover-card'); card.hidden = true; card.setAttribute('aria-hidden', 'true');
+  el.replaceChildren(box, card);
+  for (let i = 0; i < 100; i++) {
+    const t = byRank.get(i + 1);
+    const c = mk(t ? 'a' : 'span', 'ww-tile');
+    c.style.backgroundImage = `url(${sprite})`;
+    c.style.backgroundPosition = tilePos(i);
+    c.style.setProperty('--d', ((i % 10) + Math.floor(i / 10)) * 24 + 'ms');
     if (t) {
-      c.addEventListener('pointermove', (ev) => showTip(tip, el, ev, `#${t.rank} ${t.song} · ${t.artists}`));
-      c.addEventListener('pointerleave', () => tip.style('display', 'none'));
+      c.href = `https://open.spotify.com/track/${t.track_id}`;
+      c.target = '_blank'; c.rel = 'noopener';
+      c.setAttribute('role', 'listitem');
+      c.setAttribute('aria-label', `#${t.rank} ${t.song} by ${t.artists}. Opens in Spotify`);
+      const show = () => coverCard(card, el, c, t, i, sprite);
+      const hide = () => { card.hidden = true; };
+      c.addEventListener('pointerenter', show); c.addEventListener('focus', show);
+      c.addEventListener('pointerleave', hide); c.addEventListener('blur', hide);
     }
     box.append(c);
   }
+  ww.reveal(el, () => box.classList.add('veiled'), () => { box.classList.remove('veiled'); box.classList.add('ripple'); }, true);
 });
+const tilePos = (i) => `${(i % 10) / 9 * 100}% ${Math.floor(i / 10) / 9 * 100}%`;
+
+function coverCard(card, host, tile, t, i, sprite) {
+  const art = mk('div', 'art');
+  art.style.backgroundImage = `url(${sprite})`;
+  art.style.backgroundPosition = tilePos(i);
+  if (t.image) {
+    const img = new Image();
+    img.alt = ''; img.decoding = 'async';
+    img.onload = () => img.classList.add('in');
+    img.src = t.image;
+    art.append(img);
+  }
+  const body = mk('div', 'body');
+  body.append(
+    mk('div', 'rk', `#${t.rank} of ${t.year}`),
+    mk('div', 's', t.song),
+    mk('div', 'a', t.artists),
+    mk('div', 'm', [t.album, t.release_year].filter(Boolean).join(' · ')),
+    mk('div', 'm', [t.genre, t.family !== 'Unknown' ? t.family : null].filter(Boolean).join(' · ')),
+    mk('div', 'go', 'Click to open in Spotify ↗'),
+  );
+  card.replaceChildren(art, body);
+  card.hidden = false;
+  // beside the cover, on whichever side has room
+  const hr = host.getBoundingClientRect(), tr = tile.getBoundingClientRect();
+  const cw = card.offsetWidth, ch = card.offsetHeight, vw = document.documentElement.clientWidth;
+  let x = tr.right + 14;
+  if (x + cw > vw - 8) x = tr.left - cw - 14;
+  if (x < 8) x = Math.min(vw - cw - 8, Math.max(8, tr.left + tr.width / 2 - cw / 2));
+  let y = tr.top + tr.height / 2 - ch / 2;
+  if (x === tr.right + 14 || x === tr.left - cw - 14) y = Math.max(8, Math.min(y, window.innerHeight - ch - 8));
+  else y = tr.bottom + 10;
+  card.style.left = (x - hr.left) + 'px';
+  card.style.top = (y - hr.top) + 'px';
+}
 
 dash.draw('yearSongs', (el) => {
   const d = ready(el, ['tracks'], true); if (!d) return;
@@ -450,7 +537,7 @@ dash.draw('yearGenres', (el) => {
   bars(el, d[0].filter((r) => r.year === S.year).slice(0, 10).map((r) => ({
     label: r.genre, v: r.songs, text: String(r.songs),
     mark: { source: 'genreYear', field: 'songs', where: wh({ year: r.year, genre: r.genre }) },
-  })), col(1));
+  })), 'var(--year-c, ' + col(1) + ')');
 });
 
 dash.draw('yearNewCount', (el) => {

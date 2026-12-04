@@ -8,7 +8,8 @@
  *   dash.ready(fn)          run once the data is in, before the first draw
  */
 window.dash = (() => {
-  const SOURCES = { tracks: 'data/tracks.json', artists: 'data/artists.json', world: 'data/world.json', meta: 'data/meta.json' };
+  const SOURCES = { tracks: 'data/tracks.json', artists: 'data/artists.json', world: 'data/world.json', meta: 'data/meta.json', colours: 'data/colours.json', notes: 'notes.json' };
+  const OPTIONAL = new Set(['colours', 'notes']); // the page still works without these
   const loaders = {}, calcs = {}, draws = {}, readyFns = [], store = {};
 
   const run = (name) => {
@@ -23,6 +24,8 @@ window.dash = (() => {
   const api = {
     colors: d3.schemeTableau10,
     meta: {},
+    notes: {},
+    colours: {},
     years: [],
     loader(id, o) { loaders[id] = o.fn; },
     calc(id, o) { calcs[id] = o; },
@@ -35,9 +38,16 @@ window.dash = (() => {
       runAll();
       try {
         await Promise.all(Object.entries(SOURCES).map(async ([id, url]) => {
-          const res = await fetch(url, { cache: 'no-cache' });
-          if (!res.ok) throw new Error(`${url}: ${res.status}`);
-          const json = await res.json();
+          let json;
+          try {
+            const res = await fetch(url, { cache: 'no-cache' });
+            if (!res.ok) throw new Error(`${url}: ${res.status}`);
+            json = await res.json();
+          } catch (e) {
+            if (!OPTIONAL.has(id)) throw e;
+            console.warn(`${url} didn’t load; carrying on without it`, e);
+            json = {};
+          }
           const data = loaders[id] ? loaders[id]({ answer: json }) : (json.rows || json);
           store[id] = { status: 'ok', data };
         }));
@@ -48,6 +58,8 @@ window.dash = (() => {
         return;
       }
       api.meta = store.meta.data;
+      api.notes = store.notes.data || {};
+      api.colours = store.colours.data || {};
       api.years = [...new Set(store.tracks.data.map((t) => t.year))].sort((a, b) => a - b);
 
       // calcs, each once its inputs exist

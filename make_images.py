@@ -3,6 +3,7 @@ Build the images the v2 dashboard shows:
   data/v2/covers_<year>.jpg   10x10 grid of that year's album covers, rank 1 top-left, row by row
   data/v2/photos.jpg          grid of artist photos (top artists by points), 8 per row
   data/v2/photos.json         {artist_id: index in photos.jpg}
+  data/v2/colours.json        {year: {hex, palette}} colour of the year from the top 10 covers
 
 Covers and photos come from the image links Spotify gave with the playlists
 (i.scdn.co). Downloads are cached in data/v2/img_cache/.
@@ -10,6 +11,7 @@ Covers and photos come from the image links Spotify gave with the playlists
     python make_images.py
 """
 
+import colorsys
 import hashlib
 import io
 import json
@@ -75,6 +77,32 @@ def main():
                 i = t["rank"] - 1
                 sheet.paste(tile(files[t["image"]], COVER), ((i % 10) * COVER, (i // 10) * COVER))
         sheet.save(OUT / f"covers_{y}.jpg", quality=82, optimize=True)
+
+    # "colour of the year": the most characteristic colour across that year's top 10 covers.
+    # A plain average of 10 covers is almost always grey-brown, so instead all their pixels are
+    # pooled, reduced to 12 colours, and each colour is scored by how much of the covers it fills,
+    # how vivid it is, and whether it is neither near-black nor near-white.
+    colours = {}
+    for y in years:
+        top10 = sorted((t for t in d["tracks"] if t["year"] == y and t["rank"] <= 10), key=lambda t: t["rank"])
+        tiles = [tile(files[t["image"]], 40) for t in top10 if files.get(t["image"])]
+        if not tiles:
+            continue
+        pool = Image.new("RGB", (40, 40 * len(tiles)))
+        for i, im in enumerate(tiles):
+            pool.paste(im, (0, 40 * i))
+        q = pool.quantize(colors=12, method=Image.Quantize.MEDIANCUT)
+        pal = q.getpalette()
+        scored = []
+        for count, idx in q.getcolors():
+            r, g, b = pal[idx * 3: idx * 3 + 3]
+            h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+            light = 1 - min(1, abs(l - 0.5) / 0.42) ** 2       # 1 at mid lightness, 0 near black/white
+            scored.append((count * (0.15 + s) * (0.1 + light), (r, g, b), count))
+        scored.sort(reverse=True)
+        hexes = ["#%02x%02x%02x" % c for _, c, _ in scored]
+        colours[y] = {"hex": hexes[0], "palette": hexes[:5]}
+    (OUT / "colours.json").write_text(json.dumps(colours, indent=1), encoding="utf-8")
 
     rows = -(-len(top) // PHOTO_COLS)
     sheet = Image.new("RGB", (PHOTO * PHOTO_COLS, PHOTO * rows), (30, 30, 30))

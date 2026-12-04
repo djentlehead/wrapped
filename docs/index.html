@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrapped, year by year</title>
 <meta name="description" content="My Spotify top 100 songs, every year: genres, artists, eras and more.">
+<!-- link previews (WhatsApp, Discord, X, iMessage...). The image address must be the full URL of the live site:
+     if the repo or username changes, update https://djentlehead.github.io/wrapped/ below. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wrapped, year by year">
+<meta property="og:description" content="My Spotify top 100 songs, every year: genre eras, top artists, colours of the year and the songs I'd actually pick.">
+<meta property="og:url" content="https://djentlehead.github.io/wrapped/">
+<meta property="og:image" content="https://djentlehead.github.io/wrapped/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Wrapped: every year's top 10 album covers, with a colour for each year">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://djentlehead.github.io/wrapped/img/share.jpg">
+<meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='16' width='6' height='13' rx='2' fill='%234e79a7'/%3E%3Crect x='13' y='8' width='6' height='21' rx='2' fill='%23f28e2b'/%3E%3Crect x='23' y='3' width='6' height='26' rx='2' fill='%23e15759'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,6 +29,7 @@
     <h1>Wrapped, <span data-fill="first">—</span>–<span data-fill="last">—</span></h1>
     <p class="ww-lede"><span data-draw="leadFam">—</span> was my top genre family in <b data-draw="leadYears">—</b> of <span data-fill="nyears">—</span> years, and my <span data-fill="last">—</span> top 100 had <b data-draw="newLatest">—</b> artists who had never been in one before.</p>
     <p class="ww-sub">From my Spotify “Your Top Songs” playlists, 100 songs a year. Genres and home countries come from MusicBrainz by each song’s lead artist. Where MusicBrainz had no genre, it was filled from the artists a song is credited with, from classical-style titles, or by hand for a few well-known names; about <span data-fill="unknownPct">—</span>% of songs are still Unknown.</p>
+    <p class="ww-intro" data-draw="intro" hidden></p>
   </header>
 
   <section id="eras">
@@ -24,22 +39,31 @@
   </section>
 
   <section class="ww-kpis" id="kpis">
-    <div class="ww-card"><div class="ww-kpi-l">Different songs</div><div class="ww-kpi-v" data-draw="kSongs">—</div><div class="ww-kpi-n">across <span data-fill="spots">—</span> top-100 spots</div></div>
-    <div class="ww-card"><div class="ww-kpi-l">Different artists</div><div class="ww-kpi-v" data-draw="kArtists">—</div><div class="ww-kpi-n">credited on any song</div></div>
-    <div class="ww-card"><div class="ww-kpi-l">Songs in more than one year</div><div class="ww-kpi-v" data-draw="kRepeat">—</div><div class="ww-kpi-n">made two or more top 100s</div></div>
-    <div class="ww-card"><div class="ww-kpi-l">Most loyal artist</div><div class="ww-kpi-v" data-draw="kLoyal">—</div><div class="ww-kpi-n">in <span data-draw="kLoyalYears">—</span> of <span data-fill="nyears">—</span> years</div></div>
+    <div class="ww-stat"><div class="ww-kpi-l">Different songs</div><div class="ww-kpi-v" data-draw="kSongs">—</div><div class="ww-kpi-n">across <span data-fill="spots">—</span> top-100 spots</div></div>
+    <div class="ww-stat"><div class="ww-kpi-l">Different artists</div><div class="ww-kpi-v" data-draw="kArtists">—</div><div class="ww-kpi-n">credited on any song</div></div>
+    <div class="ww-stat"><div class="ww-kpi-l">Songs in more than one year</div><div class="ww-kpi-v" data-draw="kRepeat">—</div><div class="ww-kpi-n">made two or more top 100s</div></div>
+    <div class="ww-stat"><div class="ww-kpi-l">Most loyal artist</div><div class="ww-kpi-v" data-draw="kLoyal">—</div><div class="ww-kpi-n">in <span data-draw="kLoyalYears">—</span> of <span data-fill="nyears">—</span> years</div></div>
   </section>
 
   <section id="genres">
     <h2>How the genres flowed</h2>
     <p class="ww-note">Share of each year’s top 100 by the lead artist’s genre family, with ribbons joining each family from year to year. Point at a block for the song count.</p>
+    <p class="ww-voice" data-draw="aside" data-section="genres" hidden></p>
     <div class="ww-fig" data-draw="famChart"></div>
     <div class="ww-legend" data-draw="famLegend"></div>
+  </section>
+
+  <section id="colours">
+    <h2>Colour of the year</h2>
+    <p class="ww-note">One colour for each year, drawn from the album covers of that year’s top 10 songs. Point at a year to see it.</p>
+    <p class="ww-voice" data-draw="aside" data-section="colours" hidden></p>
+    <div data-draw="colours"></div>
   </section>
 
   <section id="trends">
     <h2>How the songs changed</h2>
     <p class="ww-note">Yearly averages across each top 100, <span data-fill="first">—</span> to <span data-fill="last">—</span>.</p>
+    <p class="ww-voice" data-draw="aside" data-section="trends" hidden></p>
     <div class="ww-trends">
       <div class="ww-card ww-trend"><div class="ww-kpi-l">Average song length</div><div class="v" data-draw="tLenV">—</div><div class="d">in <span data-fill="last">—</span>, from <span data-draw="tLenF">—</span> in <span data-fill="first">—</span></div><div class="ww-spark" data-draw="sparkLen"></div></div>
       <div class="ww-card ww-trend"><div class="ww-kpi-l">Explicit songs</div><div class="v"><span data-draw="tExpV">—</span>%</div><div class="d">in <span data-fill="last">—</span>, from <span data-draw="tExpF">—</span>% in <span data-fill="first">—</span></div><div class="ww-spark" data-draw="sparkExp"></div></div>
@@ -51,6 +75,7 @@
   <section id="ranks">
     <h2>Top 10 artists’ rise and fall</h2>
     <p class="ww-note">Each artist’s rank among everyone in that year’s top 100, by points. Lines break when an artist drops below #15. Point at a line or a name to pick it out.</p>
+    <p class="ww-voice" data-draw="aside" data-section="ranks" hidden></p>
     <div class="ww-fig" data-draw="bump"></div>
   </section>
 
@@ -65,6 +90,13 @@
     </div>
   </section>
 
+  <section id="picks">
+    <h2>The one I’d actually pick</h2>
+    <p class="ww-note">Each year’s top 10, and the song from it I’d hand to you first. Click a song to play it on Spotify.</p>
+    <p class="ww-voice" data-draw="aside" data-section="picks" hidden></p>
+    <div class="ww-picks" data-draw="picks"></div>
+  </section>
+
   <section id="compare">
     <div class="ww-head">
       <h2>Compare two years</h2>
@@ -74,6 +106,7 @@
         <select class="ww-select" id="cmpB" aria-label="Second year"></select>
       </div>
     </div>
+    <p class="ww-voice" data-draw="aside" data-section="compare" hidden></p>
     <div class="ww-cmp">
       <div class="ww-card"><div class="ww-kpi-l">Artists in both years</div><div class="ww-kpi-v" data-draw="cmpArtists">—</div></div>
       <div class="ww-card"><div class="ww-kpi-l">Songs in both years</div><div class="ww-kpi-v" data-draw="cmpSongs">—</div></div>
@@ -95,6 +128,7 @@
   <section id="world">
     <h2>Where the artists are from</h2>
     <p class="ww-note">Songs by the lead artist’s home country, all years. Point at a country for its count.</p>
+    <p class="ww-voice" data-draw="aside" data-section="world" hidden></p>
     <div class="ww-two">
       <div class="ww-fig short" data-draw="map"></div>
       <div class="ww-bars" data-draw="countryBars"></div>
@@ -132,10 +166,11 @@
       <h2><span data-draw="yearLabel">—</span> in detail</h2>
       <select class="ww-select" id="yearPick" aria-label="Year"></select>
     </div>
+    <p class="ww-voice" data-draw="aside" data-section="year" hidden></p>
     <div class="ww-detail">
       <div class="ww-card">
         <h3>The year in covers</h3>
-        <p class="ww-note">All 100 songs, #1 top left, reading across. Point at a cover for the song.</p>
+        <p class="ww-note">All 100 songs, #1 top left, reading across. Point at a cover for a closer look; click it to play on Spotify.</p>
         <div class="ww-fig" style="min-height:0" data-draw="mosaic"></div>
       </div>
       <div class="ww-card">
@@ -154,6 +189,7 @@
   </section>
 
   <footer class="ww-foot">
+    <p class="ww-signoff" data-draw="signoff" hidden></p>
     Updated <span data-fill="built">—</span>. Song lists from Spotify; genres and countries from <a href="https://musicbrainz.org">MusicBrainz</a>; map outlines from Natural Earth. Charts drawn with <a href="https://d3js.org">d3</a>.
   </footer>
 </div>
@@ -161,8 +197,11 @@
 
 <script src="vendor/d3.min.js"></script>
 <script src="js/runtime.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/sketch.js"></script>
 <script src="js/calcs.js"></script>
 <script src="js/draw.js"></script>
+<script src="js/extras.js"></script>
 <script>dash.start();</script>
 </body>
 </html>

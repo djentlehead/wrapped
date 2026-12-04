@@ -7,6 +7,24 @@ and every year's 100 album covers.
 The website is the `docs/` folder, served by GitHub Pages. It's plain HTML, CSS and
 JavaScript (charts by [d3](https://d3js.org), saved in `docs/vendor/`), so there's no build step on GitHub.
 
+## Your own words: `docs/notes.json`
+
+Everything written in my voice lives in one file, [`docs/notes.json`](docs/notes.json), and no script ever overwrites it.
+Anything still in `[square brackets]` is a placeholder and shows on the page with a dashed outline.
+
+| Key | Where it shows |
+| --- | --- |
+| `intro` | Big italic line under the title |
+| `eras` | Each era card's title and note, keyed by the era's first year |
+| `sections` | A short aside under each section heading, keyed by section id |
+| `chart_notes.genres` | Handwritten notes with arrows on the genre chart |
+| `picks` | "The one I'd actually pick": which of each year's top 10 (`rank`) and the note by the arrow (`why`) |
+| `colours` | The name on each year's colour chip (closest Pantone match, looked up on pantone.com's Color Finder by hex) |
+| `pantone` | The Pantone code on each chip; for a new year, search its hex from `docs/data/colours.json` at pantone.com/color-finder and take the first Cotton TCX result |
+| `signoff` | Closing line in the footer |
+
+Set any of them to `""` to hide it. After adding a new year, add entries for it here too.
+
 ## Adding a new year
 
 1. Open the new "Your Top Songs 20XX" playlist in Spotify and copy its link

@@ -1,0 +1,83 @@
+{
+  "_help": "Your own words for the site. Replace every [bracketed placeholder]. Delete a line (or set it to \"\") to hide it. Keys starting with _ are ignored. update.py never touches this file.",
+
+  "intro": "Eight years, thousands of songs and more phases than I care to admit. You know I HAD to keep a detailed record growing up with arguably some of the greatests artists of all time.",
+
+  "eras": {
+    "_help": "One entry per era, keyed by the era's first year. title replaces the genre name as the big heading; note is a short line under it. If eras shift after a new year, re-key these.",
+    "2019": {
+      "title": "Mostly hip-hop [2019–2020]",
+      "note": "Finding my footing trying to figure out MY genres, what I like best"
+    },
+    "2021": {
+      "title": "The Modern Metalcore rabbit-hole [2021–2022]",
+      "note": "My angsty/I-love-dissonance era"
+    },
+    "2023": {
+      "title": "Peak exam time listening [2023]",
+      "note": "Went down the focus-using-classical-music road"
+    },
+    "2024": {
+      "title": "Can't label this [2024–2026]",
+      "note": "There's no 1 label I can add to this period, I've been exploring EVERYTHING"
+    }
+  },
+
+  "sections": {
+    "_help": "A short aside in your voice shown under each section's heading. Keys are the section ids.",
+    "genres": "[Your take on how your genres shifted.]",
+    "colours": "[A line about the colours, if you like.]",
+    "trends": "[Your take on the song-length / explicit trends.]",
+    "ranks": "[A note on your top artists.]",
+    "picks": "[Why you're picking songs that aren't always #1.]",
+    "compare": "",
+    "world": "[A note about where your music comes from.]",
+    "year": ""
+  },
+
+  "chart_notes": {
+    "_help": "Hand-placed notes on the genre chart: a short label with a drawn arrow pointing at that year's column. Add or remove entries freely.",
+    "genres": [
+      { "year": 2023, "text": "[note about 2023]" },
+      { "year": 2026, "text": "[note about 2026]" }
+    ]
+  },
+
+  "picks": {
+    "_help": "For each year: rank = which of that year's top 10 you'd actually recommend (1-10); why = the handwritten note next to the arrow. Set rank to null to hide the arrow.",
+    "2019": { "rank": 3, "why": "[why this one]" },
+    "2020": { "rank": 3, "why": "[why this one]" },
+    "2021": { "rank": 3, "why": "[why this one]" },
+    "2022": { "rank": 3, "why": "[why this one]" },
+    "2023": { "rank": 3, "why": "[why this one]" },
+    "2024": { "rank": 3, "why": "[why this one]" },
+    "2025": { "rank": 3, "why": "[why this one]" },
+    "2026": { "rank": 3, "why": "[why this one]" }
+  },
+
+  "colours": {
+    "_help": "A name for each year's colour of the year, shown on its paint chip. These are the closest Pantone Cotton TCX matches from pantone.com's Color Finder (searched by hex, Dec 2026); rename freely.",
+    "2019": "Nutmeg",
+    "2020": "Adrenaline Rush",
+    "2021": "Red Dahlia",
+    "2022": "Midnight",
+    "2023": "Almond Milk",
+    "2024": "Freesia",
+    "2025": "Mojave Desert",
+    "2026": "Cathay Spice"
+  },
+
+  "pantone": {
+    "_help": "The Pantone code shown on each chip in place of the made-up WW code. Delete a year to fall back to the WW code.",
+    "2019": "18-1326 TCX",
+    "2020": "18-1553 TCX",
+    "2021": "19-1555 TCX",
+    "2022": "19-4127 TCX",
+    "2023": "12-4301 TCX",
+    "2024": "14-0852 TCX",
+    "2025": "15-1217 TCX",
+    "2026": "18-0950 TCX"
+  },
+
+  "signoff": "[Your sign-off: a closing line in your own words, e.g. who you are, what to listen to next, where to find you.]"
+}
