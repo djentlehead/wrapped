@@ -25,6 +25,18 @@ Anything still in `[square brackets]` is a placeholder and shows on the page wit
 
 Set any of them to `""` to hide it. After adding a new year, add entries for it here too.
 
+## Fixing "Unknown" genres and countries: `overrides.json`
+
+Some artists have no genre or home country on MusicBrainz, so they show as Unknown.
+[`overrides.json`](overrides.json) lists them, most-played first, with empty values to fill in:
+
+- `genre`: artist name → one of the families listed in `_families` (e.g. `"Some Artist": "Electronic"`)
+- `country`: artist name → two-letter country code (e.g. `"Some Artist": "IN"`)
+
+Leave a value blank to keep it Unknown. Entries here win over MusicBrainz, so you can also add any
+artist to correct them. No script writes to this file. After editing, rebuild with
+`python update.py --no-fetch`; it warns about typos in names, families or codes.
+
 ## Adding a new year
 
 1. Open the new "Your Top Songs 20XX" playlist in Spotify and copy its link
@@ -60,7 +72,7 @@ After editing anything in `docs/js/` or `docs/style.css`, change the `?v=` date 
 | `fetch_wrapped.py` | Songs, albums and artist photos from Spotify → `data/wrapped.json` |
 | `enrich_genres.py` | Genres and home countries from MusicBrainz (cached in `data/mb_cache.json`) |
 | `make_images.py` | Album-cover grid per year and artist photo sheet |
-| `build_dashboard_data.py` | Song and artist tables, genre families → `data/v2/` |
+| `build_dashboard_data.py` | Song and artist tables, genre families (plus your fixes from `overrides.json`) → `data/v2/` |
 | `make_map.py` | World outlines for the map |
 | `build_site.py` | Copies data and images into `docs/` |
 | `update.py` | Runs all of the above in order |

@@ -55,16 +55,39 @@ def artist_family(a):
     return max(votes, key=votes.get) if votes else "Unknown"
 
 
-# Artists MusicBrainz has no genre for, checked by hand. Shown as "manual" in the data.
-MANUAL = {
-    "Corpsegrinder": "Metal & Hardcore", "Matthew K. Heafy": "Metal & Hardcore", "Spencer Sotelo": "Metal & Hardcore",
-    "Sam Carter": "Metal & Hardcore", "Scott Vogel": "Metal & Hardcore", "Wildways": "Metal & Hardcore",
-    "Andy Mineo": "Hip hop & Rap", "Bazanji": "Hip hop & Rap", "Justin Stone": "Hip hop & Rap", "Baby Eazy E": "Hip hop & Rap",
-    "Dr. Fresch": "Electronic", "Lifafa": "Electronic",
-    "Barns Courtney": "Rock & Alt", "Surf Curse": "Rock & Alt", "Weathers": "Rock & Alt", "Amber Coffman": "Rock & Alt",
-    "UPSAHL": "Pop", "Delilah Montagu": "Pop", "Tom Rosenthal": "Folk & Country",
-    "Jasmine Sandlas": "Indian", "Satinder Sartaaj": "Indian",
-}
+# Hand fixes, in overrides.json (yours to edit; no script writes to it):
+#   "genre":   artist name -> genre family, shown as "manual" in the data
+#   "country": artist name -> two-letter country code
+# Blank values are skipped. These win over MusicBrainz.
+OVERRIDES = ROOT / "overrides.json"
+FAMILY_NAMES = {f for f, _ in FAMILIES}
+
+
+def load_overrides():
+    if not OVERRIDES.exists():
+        return {}, {}
+    o = json.loads(OVERRIDES.read_text(encoding="utf-8"))
+    genre, country = {}, {}
+    for name, fam in (o.get("genre") or {}).items():
+        fam = (fam or "").strip()
+        if not fam:
+            continue
+        match = next((f for f in FAMILY_NAMES if f.lower() == fam.lower()), None)
+        if match:
+            genre[name] = match
+        else:
+            print(f"overrides.json: '{fam}' for {name} isn't a genre family; skipped. Use one of: {', '.join(sorted(FAMILY_NAMES))}")
+    for name, code in (o.get("country") or {}).items():
+        code = (code or "").strip().upper()
+        if not code:
+            continue
+        if len(code) == 2 and code.isalpha():
+            country[name] = code
+        else:
+            print(f"overrides.json: '{code}' for {name} isn't a two-letter country code; skipped.")
+    return genre, country
+
+
 CLASSICAL_TITLE = re.compile(
     r"\b(op\.|opus|bwv|k\.\s?\d|hob\.|no\.\s?\d|sonata|nocturne|prelude|pr[ée]lude|[ée]tude|etude|concerto|symphony|"
     r"mazurka|polonaise|ballade|scherzo|impromptu|waltz|valse|fugue|partita|suite|variations|adagio|allegro|andante|"
@@ -78,11 +101,20 @@ def main():
     if (OUT / "photos.json").exists():
         photos = json.loads((OUT / "photos.json").read_text(encoding="utf-8"))
 
+    MANUAL, COUNTRY = load_overrides()
+    names = {a["name"] for a in A.values()}
+    for n in [*MANUAL, *COUNTRY]:
+        if n not in names:
+            print(f"overrides.json: no artist called '{n}' in the data (check the spelling); skipped.")
+    for a in A.values():
+        if a["name"] in COUNTRY:
+            a["country"] = COUNTRY[a["name"]]
+
     fam, how = {}, {}
     for a_id, a in A.items():
         fam[a_id] = artist_family(a)
         how[a_id] = "musicbrainz" if fam[a_id] != "Unknown" else None
-        if fam[a_id] == "Unknown" and a["name"] in MANUAL:
+        if a["name"] in MANUAL:
             fam[a_id], how[a_id] = MANUAL[a["name"]], "manual"
 
     # Remaining unknowns: vote from classical-style titles and from co-credited artists' families.

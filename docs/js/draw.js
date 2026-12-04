@@ -625,7 +625,6 @@ dash.ready(() => {
     built: dash.meta.built ? new Date(dash.meta.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—',
   };
   document.querySelectorAll('[data-fill]').forEach((e) => { e.textContent = String(fills[e.dataset.fill] ?? '—'); });
-  document.title = `Wrapped, ${FIRST()}–${LAST()}`;
 
   const hook = (id, key, draws) => document.querySelectorAll('#' + id).forEach((sel) => {
     sel.replaceChildren(...[...YEARS].reverse().map((y) => { const o = mk('option', null, y); o.value = String(y); return o; }));
