@@ -4,7 +4,6 @@
   "intro": "Eight years, thousands of songs and more phases than I care to admit. You know I HAD to keep a detailed record growing up with arguably some of the greatests artists of all time.",
 
   "eras": {
-    "_help": "One entry per era, keyed by the era's first year. title replaces the genre name as the big heading; note is a short line under it. If eras shift after a new year, re-key these.",
     "2019": {
       "title": "Mostly hip-hop [2019–2020]",
       "note": "Finding my footing trying to figure out MY genres, what I like best"
@@ -24,39 +23,37 @@
   },
 
   "sections": {
-    "_help": "A short aside in your voice shown under each section's heading. Keys are the section ids.",
-    "genres": "[Your take on how your genres shifted.]",
-    "colours": "[A line about the colours, if you like.]",
-    "trends": "[Your take on the song-length / explicit trends.]",
+    "genres": "Variety truly is the spice of life (except 2023, let's ignore '23)",
+    "colours": "",
+    "trends": "",
     "ranks": "[A note on your top artists.]",
-    "picks": "[Why you're picking songs that aren't always #1.]",
+    "picks": "What's #1 for me might not always sit right with you, here's my picks!",
     "compare": "",
-    "world": "[A note about where your music comes from.]",
+    "world": "",
     "year": ""
   },
 
   "chart_notes": {
-    "_help": "Hand-placed notes on the genre chart: a short label with a drawn arrow pointing at that year's column. Add or remove entries freely.",
     "genres": [
-      { "year": 2023, "text": "[note about 2023]" },
-      { "year": 2026, "text": "[note about 2026]" }
+      { "year": 2023, "text": "peak classical era" },
+      { "year": 2026, "text": "HEAVY exploratory phase" },
+      { "year": [2021, 2022], "text": "'get me into a moshpit!' phase" }
     ]
   },
 
   "picks": {
     "_help": "For each year: rank = which of that year's top 10 you'd actually recommend (1-10); why = the handwritten note next to the arrow. Set rank to null to hide the arrow.",
-    "2019": { "rank": 3, "why": "[why this one]" },
-    "2020": { "rank": 3, "why": "[why this one]" },
-    "2021": { "rank": 3, "why": "[why this one]" },
-    "2022": { "rank": 3, "why": "[why this one]" },
-    "2023": { "rank": 3, "why": "[why this one]" },
-    "2024": { "rank": 3, "why": "[why this one]" },
-    "2025": { "rank": 3, "why": "[why this one]" },
+    "2019": { "rank": 3, "why": "it's bmth, no other reason" },
+    "2020": { "rank": 1, "why": "god forbid a white boy has some motion" },
+    "2021": { "rank": 3, "why": "listen to it in da gym" },
+    "2022": { "rank": 1, "why": "name checks out, believe me" },
+    "2023": { "rank": 4, "why": "just erik satie things" },
+    "2024": { "rank": 1, "why": "TRUST me" },
+    "2025": { "rank": 9, "why": "sticks with you, believe me" },
     "2026": { "rank": 3, "why": "[why this one]" }
   },
 
   "colours": {
-    "_help": "A name for each year's colour of the year, shown on its paint chip. These are the closest Pantone Cotton TCX matches from pantone.com's Color Finder (searched by hex, Dec 2026); rename freely.",
     "2019": "Nutmeg",
     "2020": "Adrenaline Rush",
     "2021": "Red Dahlia",
@@ -79,5 +76,5 @@
     "2026": "18-0950 TCX"
   },
 
-  "signoff": "[Your sign-off: a closing line in your own words, e.g. who you are, what to listen to next, where to find you.]"
+  "signoff": "Archive ends here, 8 years later. Discoverd discography still growing and the backlog of albums to listen remains embarassingly large. Until then, keep listening"
 }

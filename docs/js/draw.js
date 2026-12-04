@@ -67,10 +67,27 @@ one('kLoyal', 'headline', 'loyal_artist');
 one('kLoyalYears', 'headline', 'loyal_years');
 one('tLenV', 'yearly', 'avg_length', null, { year: 'last' });
 one('tLenF', 'yearly', 'avg_length', null, { year: 'first' });
-one('tExpV', 'yearly', 'explicit_pct', null, { year: 'last' });
-one('tExpF', 'yearly', 'explicit_pct', null, { year: 'first' });
 one('tAgeV', 'yearly', 'median_song_age', null, { year: 'last' });
 one('tNewV', 'yearly', 'new_artists', null, { year: 'last' });
+one('tOldV', 'yearly', 'oldest_year', null, { year: 'last' });
+one('tLongV', 'yearly', 'longest_length', null, { year: 'last' });
+one('tGripV', 'yearly', 'top_artist_songs', null, { year: 'last' });
+// "Song" by Artist for the latest year, linking to the song on Spotify
+const songOf = (name, pre) => dash.draw(name, (el) => {
+  const d = ready(el, ['yearly']); if (!d) return;
+  const r = d[0].find((q) => q.year === LAST());
+  if (!r || !r[pre + '_song']) { el.textContent = '—'; return; }
+  const a = mk('a', 'ww-song-link', '“' + r[pre + '_song'] + '”');
+  a.href = 'https://open.spotify.com/track/' + r[pre + '_id']; a.target = '_blank'; a.rel = 'noopener';
+  el.replaceChildren(a, ' by ' + r[pre + '_artist']);
+});
+songOf('tOldS', 'oldest');
+songOf('tLongS', 'longest');
+dash.draw('tGripA', (el) => {
+  const d = ready(el, ['yearly']); if (!d) return;
+  const r = d[0].find((q) => q.year === LAST());
+  el.textContent = r ? r.top_artist : '—';
+});
 
 /* ---------- eras ---------- */
 dash.draw('eras', (el) => {
@@ -114,9 +131,33 @@ dash.draw('famChart', (el) => {
   const d = ready(el, ['familyShare']); if (!d) return;
   const rows = d[0];
   const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => a - b);
-  const marks = (((dash.notes || {}).chart_notes || {}).genres || []).filter((n) => n && n.text && years.includes(n.year));
-  const W = el.clientWidth || 600, H = 380 + (marks.length ? 44 : 0), m = { t: marks.length ? 52 : 8, r: 4, b: 26, l: 40 };
-  const x = d3.scaleBand(years, [m.l, W - m.r]).padding(W < 520 ? 0.3 : 0.42);
+  // a note's "year" can be one year or a list, e.g. [2021, 2022]; it gets an arrow to each
+  const marks = (((dash.notes || {}).chart_notes || {}).genres || [])
+    .map((n) => n && n.text && { text: n.text, yrs: [].concat(n.year).map(Number).filter((v) => years.includes(v)) })
+    .filter((n) => n && n.yrs.length);
+  const W = el.clientWidth || 600;
+  const x = d3.scaleBand(years, [40, W - 4]).padding(W < 520 ? 0.3 : 0.42);
+  const bw = x.bandwidth();
+  // measure each note, then place it above the chart; if it would collide with a note already
+  // there, it goes underneath instead (a second row under that if needed)
+  const probe = d3.select(el).append('svg').attr('width', W).attr('height', 0).style('position', 'absolute').style('visibility', 'hidden');
+  const lanes = { top: [], under1: [], under2: [] };
+  for (const n of marks) {
+    const cxs = n.yrs.map((v) => x(v) + bw / 2);
+    const t = probe.append('text').attr('class', 'ww-hand').text(n.text);
+    n.w = t.node().getComputedTextLength() || n.text.length * 8;
+    n.cxs = cxs;
+    const mid = d3.mean(cxs);
+    n.tx = Math.max(n.w / 2 + 4, Math.min(W - n.w / 2 - 4, cxs.length > 1 ? mid : mid - 20));
+    const free = (lane) => lanes[lane].every((o) => n.tx + n.w / 2 + 12 < o.tx - o.w / 2 || n.tx - n.w / 2 - 12 > o.tx + o.w / 2);
+    n.lane = ['top', 'under1', 'under2'].find(free) || 'under2';
+    lanes[n.lane].push(n);
+  }
+  probe.remove();
+  const under = lanes.under2.length ? 2 : lanes.under1.length ? 1 : 0;
+  const below = under ? 44 + under * 24 + 8 : 26; // room under the axis for the year labels and notes
+  const H = 380 + (lanes.top.length ? 44 : 0) + (below - 26);
+  const m = { t: lanes.top.length ? 52 : 8, r: 4, b: below, l: 40 };
   const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
   const pos = {};
   for (const yr of years) {
@@ -136,7 +177,6 @@ dash.draw('famChart', (el) => {
   svg.append('g').attr('transform', `translate(0,${H - m.b})`)
     .call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat((v) => (W < 420 ? "'" + String(v).slice(2) : v)))
     .call((g) => g.select('.domain').remove());
-  const bw = x.bandwidth();
   for (let i = 0; i < years.length - 1; i++) {
     const a = years[i], b = years[i + 1], x1 = x(a) + bw, x2 = x(b), mx = (x1 + x2) / 2;
     for (const f of FAMS) {
@@ -161,14 +201,22 @@ dash.draw('famChart', (el) => {
   const node = svg.node();
   ww.reveal(el, () => { node.style.transition = 'none'; node.style.clipPath = 'inset(0 100% 0 0)'; },
     () => { node.style.transition = 'clip-path 1.6s cubic-bezier(.3,.7,.2,1)'; node.style.clipPath = 'inset(0 0 0 0)'; });
-  // hand-placed notes from notes.json, each with a drawn arrow down to its year's column
+  // hand-placed notes from notes.json: above the chart with arrows down to the columns, or
+  // underneath with arrows up to the year labels
   const ink = [];
+  const axisY = H - m.b;
   marks.forEach((n, i) => {
-    const cx = x(n.year) + bw / 2, tx = Math.max(60, Math.min(W - 60, cx - 26));
-    const t = svg.append('text').attr('class', 'ww-hand').attr('x', tx).attr('y', 18).attr('text-anchor', 'middle').text(n.text);
+    const row = n.lane === 'top' ? 0 : n.lane === 'under1' ? 1 : 2;
+    const ty = row === 0 ? 18 : axisY + 44 + row * 24;
+    const t = svg.append('text').attr('class', 'ww-hand').attr('x', n.tx).attr('y', ty).attr('text-anchor', 'middle').text(n.text);
     t.classed('ww-ph-svg', /^\[.*\]$/.test(n.text.trim()));
-    const [shaft, head] = sketch.arrow(tx + 14, 26, cx, m.t - 4, n.year + i, 0.25);
-    ink.push(svg.append('path').attr('class', 'ww-ink').attr('d', shaft).node(), svg.append('path').attr('class', 'ww-ink').attr('d', head).node());
+    n.cxs.forEach((cx, k) => {
+      // start each arrow from the part of the note nearest its column
+      const sx = n.tx + Math.max(-n.w / 2 + 10, Math.min(n.w / 2 - 10, (cx - n.tx) * 0.6 + (n.cxs.length > 1 ? 0 : 14)));
+      const [x1, y1, y2] = row === 0 ? [sx, 26, m.t - 4] : [sx, ty - 16, axisY + 24];
+      const [shaft, head] = sketch.arrow(x1, y1, cx, y2, n.yrs[0] + i * 7 + k, row === 0 ? 0.25 : -0.2);
+      ink.push(svg.append('path').attr('class', 'ww-ink').attr('d', shaft).node(), svg.append('path').attr('class', 'ww-ink').attr('d', head).node());
+    });
   });
   ww.drawIn(el, ink, { delay: 1300, dur: 700 });
 });
@@ -186,6 +234,7 @@ dash.draw('famLegend', (el) => {
 function spark(el, field, fmt) {
   const d = ready(el, ['yearly']); if (!d) return;
   const rows = d[0].filter((r) => r[field] != null);
+  if (!rows.length) { el.replaceChildren(); return; }
   const W = el.clientWidth || 220, H = el.clientHeight || 96, m = { t: 16, r: 22, b: 16, l: 22 };
   const x = d3.scalePoint(rows.map((r) => r.year), [m.l, W - m.r]);
   const ext = d3.extent(rows, (r) => r[field]); const pad = (ext[1] - ext[0]) * 0.1 || 1;
@@ -195,7 +244,7 @@ function spark(el, field, fmt) {
   svg.append('path').attr('d', d3.line((r) => x(r.year), (r) => y(r[field]))(rows)).style('fill', 'none').style('stroke', col(0)).style('stroke-width', 2);
   const tip = tipIn(el);
   svg.selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.year)).attr('cy', (r) => y(r[field])).attr('r', 3.5).style('fill', col(0))
-    .on('pointermove', (ev, r) => showTip(tip, el, ev, `${r.year}: ${fmt(r[field])}`, W)).on('pointerleave', () => tip.style('display', 'none'));
+    .on('pointermove', (ev, r) => showTip(tip, el, ev, `${r.year}: ${fmt(r[field], r)}`, W)).on('pointerleave', () => tip.style('display', 'none'));
   ww.drawIn(el, svg.selectAll('path').nodes(), { dur: 1200 });
   ww.fadeIn(el, svg.selectAll('circle').nodes(), { delay: 300, stagger: 90 });
   const f = rows[0], l = rows[rows.length - 1];
@@ -204,9 +253,11 @@ function spark(el, field, fmt) {
 }
 const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 dash.draw('sparkLen', (el) => spark(el, 'avg_seconds', mmss));
-dash.draw('sparkExp', (el) => spark(el, 'explicit_pct', (v) => v + '%'));
 dash.draw('sparkAge', (el) => spark(el, 'median_song_age', (v) => v + ' yr'));
 dash.draw('sparkNew', (el) => spark(el, 'new_artists', (v) => v + ' new'));
+dash.draw('sparkOld', (el) => spark(el, 'oldest_year', (v, r) => `${r.oldest_song}, ${v}`));
+dash.draw('sparkLong', (el) => spark(el, 'longest_seconds', (v, r) => `${r.longest_song}, ${mmss(v)}`));
+dash.draw('sparkGrip', (el) => spark(el, 'top_artist_songs', (v, r) => `${r.top_artist}, ${v} songs`));
 
 /* ---------- artist rank lines ---------- */
 dash.draw('bump', (el) => {
@@ -431,7 +482,7 @@ dash.draw('yearRows', (el) => {
     const tr = mk('tr');
     tr.append(td(r.year), td(r.top_song, '', r.top_song_artist), td(r.top_artist, '', r.top_artist_songs + ' songs'),
       td(r.new_artists, 'num'), td(r.songs_kept, 'num'), td(r.new_genres, 'num'),
-      td(r.median_song_age == null ? null : r.median_song_age + ' yr', 'num'), td(r.avg_length, 'num'), td(r.explicit_pct + '%', 'num'));
+      td(r.median_song_age == null ? null : r.median_song_age + ' yr', 'num'), td(r.avg_length, 'num'));
     return tr;
   }));
 });

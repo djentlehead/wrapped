@@ -17,7 +17,7 @@ Anything still in `[square brackets]` is a placeholder and shows on the page wit
 | `intro` | Big italic line under the title |
 | `eras` | Each era card's title and note, keyed by the era's first year |
 | `sections` | A short aside under each section heading, keyed by section id |
-| `chart_notes.genres` | Handwritten notes with arrows on the genre chart |
+| `chart_notes.genres` | Handwritten notes with arrows on the genre chart; `year` can be a list like `[2021, 2022]`, and a note that would overlap another drops under the chart |
 | `picks` | "The one I'd actually pick": which of each year's top 10 (`rank`) and the note by the arrow (`why`) |
 | `colours` | The name on each year's colour chip (closest Pantone match, looked up on pantone.com's Color Finder by hex) |
 | `pantone` | The Pantone code on each chip; for a new year, search its hex from `docs/data/colours.json` at pantone.com/color-finder and take the first Cotton TCX result |
@@ -50,6 +50,8 @@ Set any of them to `""` to hide it. After adding a new year, add entries for it 
    GitHub Pages updates within a minute or two.
 
 `python update.py --no-fetch` rebuilds from the data already on disk, without calling Spotify.
+
+After editing anything in `docs/js/` or `docs/style.css`, change the `?v=` date on the `<script>` and stylesheet tags at the bottom and top of `docs/index.html` (e.g. `?v=20261204` → `?v=20270115`), so browsers load the new files instead of an old cached copy.
 
 ## Scripts
 

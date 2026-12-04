@@ -106,7 +106,7 @@ dash.calc('familyShare', {
 
 dash.calc('yearly', {
   inputs: ['tracks', 'artists'], title: 'Year-by-year stats',
-  description: 'Per year: #1 song, artist with most songs, artists and genres never seen in an earlier year, songs kept from the year before, median song age, average length and explicit share.',
+  description: 'Per year: #1 song, artist with most songs, artists and genres never seen in an earlier year, songs kept from the year before, median song age, average length, explicit share, oldest and longest song.',
   fn: (tracks, artists) => {
     const gen = new Map(artists.map((a) => [a.artist_id, (a.genres || '').split(', ').filter(Boolean)]));
     const key = (t) => t.song.toLowerCase() + '|' + (t.lead_artist || '').toLowerCase();
@@ -124,6 +124,9 @@ dash.calc('yearly', {
       const ages = ts.filter((t) => t.release_year != null).map((t) => y - t.release_year).sort((a, b) => a - b);
       const secs = Math.round(ts.reduce((s, t) => s + t.duration_s, 0) / ts.length);
       const top = [...count].sort((a, b) => b[1] - a[1])[0];
+      const dated = ts.filter((t) => t.release_year != null);
+      const oldest = dated.length ? dated.reduce((o, t) => (t.release_year < o.release_year ? t : o)) : null;
+      const longest = ts.reduce((o, t) => (t.duration_s > o.duration_s ? t : o));
       out.push({
         year: y, top_song: ts[0].song, top_song_artist: ts[0].lead_artist,
         top_artist: top[0], top_artist_songs: top[1],
@@ -135,6 +138,11 @@ dash.calc('yearly', {
         avg_seconds: secs,
         avg_length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
         explicit_pct: Math.round(100 * ts.filter((t) => t.explicit).length / ts.length),
+        oldest_year: oldest ? oldest.release_year : null, oldest_song: oldest ? oldest.song : null,
+        oldest_artist: oldest ? oldest.lead_artist : null, oldest_id: oldest ? oldest.track_id : null,
+        longest_seconds: longest.duration_s, longest_song: longest.song, longest_artist: longest.lead_artist,
+        longest_length: Math.floor(longest.duration_s / 60) + ':' + String(longest.duration_s % 60).padStart(2, '0'),
+        longest_id: longest.track_id,
       });
       count.forEach((_, a) => seenA.add(a));
       gs.forEach((g) => seenG.add(g));
